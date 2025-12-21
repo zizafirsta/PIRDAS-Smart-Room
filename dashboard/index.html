@@ -5,42 +5,7 @@
 <title>Smart Room Monitoring</title>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script src="script.js"></script>
-
-<style>
-body{
-  font-family:Arial,sans-serif;
-  background:#020617;
-  color:#e0f2fe;
-  text-align:center;
-  padding:20px;
-}
-h1{color:#38bdf8;margin-bottom:5px}
-.card{
-  background:#0f172a;
-  padding:20px;
-  margin:15px auto;
-  border-radius:14px;
-  width:85%;
-}
-button{
-  padding:10px 22px;
-  margin:8px;
-  font-size:15px;
-  border-radius:8px;
-  border:none;
-  cursor:pointer;
-  color:#fff
-}
-.on{background:#0ea5e9}
-.off{background:#1e3a8a}
-.active{color:#38bdf8;font-weight:bold}
-.spin{animation:spin 1s linear infinite}
-.blink{animation:blink 1s infinite}
-@keyframes spin{to{transform:rotate(360deg)}}
-@keyframes blink{50%{opacity:.3}}
-.bg-panas{background:#0c4a6e}
-</style>
+<link rel="stylesheet" href="style.css">
 </head>
 
 <body>
@@ -48,7 +13,7 @@ button{
 <h1>SMART ROOM</h1>
 <p>Monitoring Suhu & Cahaya</p>
 
-<!-- MODE SISTEM (SATU SAJA) -->
+<!-- MODE SISTEM -->
 <div class="card">
   <h2>Mode Sistem</h2>
   <p id="modeText">MODE: AUTO</p>
@@ -88,79 +53,8 @@ button{
   <canvas id="chartLdr"></canvas>
 </div>
 
-<script>
-let labels=[], suhuData=[], ldrData=[];
-let manualMode=false;
-
-// ================= MODE SWITCH =================
-function setMode(val){
-  manualMode = (val === 1);
-
-  document.getElementById("modeText").innerHTML =
-    val === 1 ? "MODE: MANUAL" : "MODE: AUTO";
-
-  fetch('../backend/updateControl.php',{
-    method:'POST',
-    headers:{'Content-Type':'application/x-www-form-urlencoded'},
-    body:'mode='+val
-  });
-}
-
-// ================= MANUAL CONTROL =================
-function setControl(dev,val){
-  manualMode = true;
-  document.getElementById("modeText").innerHTML="MODE: MANUAL";
-
-  fetch('../backend/updateControl.php',{
-    method:'POST',
-    headers:{'Content-Type':'application/x-www-form-urlencoded'},
-    body:dev+'='+val
-  });
-}
-
-// ================= SENSOR =================
-function loadSensor(){
- fetch('../backend/getSensor.php')
- .then(r=>r.json())
- .then(d=>{
-  if(d.status!=="success")return;
-
-  labels.push(new Date().toLocaleTimeString());
-  suhuData.push(d.suhu);
-  ldrData.push(d.cahaya);
-
-  if(labels.length>15){
-    labels.shift();suhuData.shift();ldrData.shift();
-  }
-
-  cahaya.innerHTML=d.cahaya==1?"💡 Gelap":"☀️ Terang";
-  suhu.innerHTML=d.suhu>=33?
-   "🔥 Panas ("+d.suhu+"°C)":
-   "🌡️ Normal ("+d.suhu+"°C)";
-
-  document.body.classList.toggle("bg-panas",d.suhu>=33);
- });
-}
-
-// ================= LOGIC STATUS =================
-function loadLogic(){
- fetch('../backend/logic.php')
- .then(r=>r.json())
- .then(d=>{
-  statusAlat.innerHTML=
-   "💡 Lampu: "+(d.lamp?"<span class='active blink'>ON</span>":"OFF")+
-   " | 🌀 Kipas: "+(d.fan?"<span class='active spin'>ON</span>":"OFF");
-
-  if(!manualMode){
-    document.getElementById("modeText").innerHTML="MODE: AUTO";
-  }
- });
-}
-
-setInterval(loadSensor,2000);
-setInterval(loadLogic,1000);
-loadSensor();loadLogic();
-</script>
+<!-- SCRIPT HARUS PALING BAWAH -->
+<script src="script.js"></script>
 
 </body>
 </html>

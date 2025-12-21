@@ -1,167 +1,174 @@
-// ===============================
-// DATA ARRAY & STATE
-// ===============================
-let suhuData = [];
-let ldrData  = [];
-let labels   = [];
-let manualMode = false; // false = AUTO, true = MANUAL
+// =====================================================
+// SCRIPT SMART ROOM - FINAL (AUTO / MANUAL WORKING)
+// =====================================================
 
-// ===============================
-// CHART SUHU
-// ===============================
-const chartSuhu = new Chart(
-  document.getElementById('chartSuhu').getContext('2d'),
-  {
-    type: 'line',
-    data: {
-      labels: labels,
-      datasets: [{
-        label: 'Suhu (°C)',
-        data: suhuData,
-        borderWidth: 2,
-        tension: 0.3,
-        borderColor: '#38bdf8'
-      }]
-    },
-    options: {
-      responsive: true,
-      animation: false
+document.addEventListener("DOMContentLoaded", function () {
+
+  // ===============================
+  // DATA ARRAY & STATE
+  // ===============================
+  let suhuData = [];
+  let ldrData  = [];
+  let labels   = [];
+  let manualMode = false; // false = AUTO, true = MANUAL
+
+  // ===============================
+  // ELEMENT
+  // ===============================
+  const modeText   = document.getElementById("modeText");
+  const statusAlat = document.getElementById("statusAlat");
+  const suhuEl     = document.getElementById("suhu");
+  const cahayaEl  = document.getElementById("cahaya");
+
+  // ===============================
+  // CHART SUHU
+  // ===============================
+  const chartSuhu = new Chart(
+    document.getElementById("chartSuhu").getContext("2d"),
+    {
+      type: "line",
+      data: {
+        labels: labels,
+        datasets: [{
+          label: "Suhu (°C)",
+          data: suhuData,
+          borderWidth: 2,
+          tension: 0.3,
+          borderColor: "#38bdf8"
+        }]
+      },
+      options: {
+        responsive: true,
+        animation: false
+      }
     }
-  }
-);
+  );
 
-// ===============================
-// CHART LDR
-// ===============================
-const chartLdr = new Chart(
-  document.getElementById('chartLdr').getContext('2d'),
-  {
-    type: 'line',
-    data: {
-      labels: labels,
-      datasets: [{
-        label: 'Cahaya (LDR)',
-        data: ldrData,
-        borderWidth: 2,
-        tension: 0.3,
-        borderColor: '#0ea5e9'
-      }]
-    },
-    options: {
-      responsive: true,
-      animation: false
+  // ===============================
+  // CHART LDR
+  // ===============================
+  const chartLdr = new Chart(
+    document.getElementById("chartLdr").getContext("2d"),
+    {
+      type: "line",
+      data: {
+        labels: labels,
+        datasets: [{
+          label: "Cahaya (LDR)",
+          data: ldrData,
+          borderWidth: 2,
+          tension: 0.3,
+          borderColor: "#0ea5e9"
+        }]
+      },
+      options: {
+        responsive: true,
+        animation: false
+      }
     }
+  );
+
+  // ===============================
+  // UPDATE SENSOR & GRAFIK
+  // ===============================
+  function updateCharts() {
+    fetch("../backend/getSensor.php")
+      .then(res => res.json())
+      .then(data => {
+        if (!data || data.status !== "success") return;
+
+        suhuData.push(parseFloat(data.suhu));
+        ldrData.push(parseInt(data.cahaya));
+        labels.push(new Date().toLocaleTimeString());
+
+        if (labels.length > 20) {
+          suhuData.shift();
+          ldrData.shift();
+          labels.shift();
+        }
+
+        chartSuhu.update();
+        chartLdr.update();
+
+        // Status Suhu
+        if (data.suhu >= 33) {
+          suhuEl.innerHTML = `🔥 Panas (${data.suhu}°C)`;
+          suhuEl.className = "active";
+          document.body.classList.add("bg-panas");
+        } else {
+          suhuEl.innerHTML = `🌡️ Normal (${data.suhu}°C)`;
+          suhuEl.className = "inactive";
+          document.body.classList.remove("bg-panas");
+        }
+
+        // Status Cahaya
+        if (data.cahaya == 1) {
+          cahayaEl.innerHTML = "💡 Gelap";
+          cahayaEl.className = "active";
+        } else {
+          cahayaEl.innerHTML = "☀️ Terang";
+          cahayaEl.className = "inactive";
+        }
+      })
+      .catch(err => console.error("Sensor error:", err));
   }
-);
 
-// ===============================
-// UPDATE DATA SENSOR & GRAFIK
-// ===============================
-function updateCharts() {
-  fetch('../backend/getSensor.php')
-    .then(res => res.json())
-    .then(data => {
-      if (data.status !== "success") return;
+  // ===============================
+  // LOAD STATUS LOGIC (AUTO / MANUAL)
+  // ===============================
+  function loadLogic() {
+    fetch("../backend/logic.php")
+      .then(res => res.json())
+      .then(data => {
+        if (!data) return;
 
-      suhuData.push(parseFloat(data.suhu));
-      ldrData.push(parseInt(data.cahaya));
-      labels.push(new Date().toLocaleTimeString());
+        statusAlat.innerHTML =
+          "💡 Lampu: " + (data.lamp ? "<span class='active blink'>ON</span>" : "OFF") +
+          " | 🌀 Kipas: " + (data.fan ? "<span class='active spin'>ON</span>" : "OFF");
 
-      if (labels.length > 20) {
-        suhuData.shift();
-        ldrData.shift();
-        labels.shift();
-      }
+        // Jika AUTO, jangan biarkan UI terkunci MANUAL
+        if (!manualMode) {
+          modeText.innerHTML = "MODE: AUTO";
+        }
+      })
+      .catch(err => console.error("Logic error:", err));
+  }
 
-      chartSuhu.update();
-      chartLdr.update();
+  // ===============================
+  // KONTROL MANUAL
+  // ===============================
+  window.setControl = function (device, value) {
+    manualMode = true;
+    modeText.innerHTML = "MODE: MANUAL";
 
-      // ===== STATUS SUHU =====
-      const suhuEl = document.getElementById("suhu");
-      if (data.suhu >= 33) {
-        suhuEl.innerHTML = "🔥 Panas (" + data.suhu + "°C)";
-        suhuEl.className = "active";
-        document.body.classList.add("bg-panas");
-      } else {
-        suhuEl.innerHTML = "🌡️ Normal (" + data.suhu + "°C)";
-        suhuEl.className = "inactive";
-        document.body.classList.remove("bg-panas");
-      }
+    fetch("../backend/updateControl.php", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: device + "=" + value
+    });
+  };
 
-      // ===== STATUS CAHAYA =====
-      const cahayaEl = document.getElementById("cahaya");
-      if (data.cahaya == 1) {
-        cahayaEl.innerHTML = "💡 Gelap";
-        cahayaEl.className = "active";
-      } else {
-        cahayaEl.innerHTML = "☀️ Terang";
-        cahayaEl.className = "inactive";
-      }
-    })
-    .catch(err => console.error("Sensor error:", err));
-}
+  // ===============================
+  // SWITCH MODE AUTO / MANUAL
+  // ===============================
+  window.setMode = function (val) {
+    manualMode = (val === 1);
+    modeText.innerHTML = val === 1 ? "MODE: MANUAL" : "MODE: AUTO";
 
-// ===============================
-// LOAD STATUS LOGIC (AUTO / MANUAL)
-// ===============================
-function loadLogic() {
-  fetch('../backend/logic.php')
-    .then(res => res.json())
-    .then(data => {
-      if (data.status !== "success") return;
+    fetch("../backend/updateControl.php", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: "mode=" + val
+    });
+  };
 
-      document.getElementById("statusAlat").innerHTML =
-        "💡 Lampu: " + (data.lamp ? "<span class='active blink'>ON</span>" : "OFF") +
-        " | 🌀 Kipas: " + (data.fan ? "<span class='active spin'>ON</span>" : "OFF");
+  // ===============================
+  // INTERVAL REAL-TIME
+  // ===============================
+  setInterval(updateCharts, 2000);
+  setInterval(loadLogic, 1000);
 
-      // Jika AUTO, pastikan teks mode tetap AUTO
-      if (!manualMode) {
-        document.getElementById("mode").innerHTML = "MODE: AUTO";
-      }
-    })
-    .catch(err => console.error("Logic error:", err));
-}
+  updateCharts();
+  loadLogic();
 
-// ===============================
-// KONTROL MANUAL (FAN / LAMP)
-// ===============================
-function setControl(device, value) {
-  manualMode = true;
-  document.getElementById("mode").innerHTML = "MODE: MANUAL";
-
-  fetch('../backend/updateControl.php', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/x-www-form-urlencoded'
-    },
-    body: device + '=' + value
-  });
-}
-
-// ===============================
-// SWITCH MODE AUTO / MANUAL
-// ===============================
-function setMode(val) {
-  // val: 0 = AUTO, 1 = MANUAL
-  manualMode = (val === 1);
-
-  document.getElementById("mode").innerHTML =
-    val === 1 ? "MODE: MANUAL" : "MODE: AUTO";
-
-  fetch('../backend/updateControl.php', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/x-www-form-urlencoded'
-    },
-    body: 'mode=' + val
-  });
-}
-
-// ===============================
-// INTERVAL REAL-TIME
-// ===============================
-setInterval(updateCharts, 2000); // sensor & grafik
-setInterval(loadLogic, 1000);    // status alat
-
-updateCharts();
-loadLogic();
+});
