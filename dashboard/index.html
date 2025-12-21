@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Smart Room Monitoring</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body {
+    font-family: Arial, sans-serif;
+    background: #020617;
+    color: #e0f2fe;
+    text-align: center;
+    padding: 20px;
+    transition: background 0.5s;
+}
+
+h1 { margin-bottom: 5px; color: #38bdf8; }
+
+.card {
+    background: #0f172a;
+    padding: 20px;
+    margin: 15px auto;
+    border-radius: 14px;
+    width: 85%;
+    box-shadow: 0 0 25px rgba(56,189,248,0.15);
+}
+
+button {
+    padding: 10px 22px;
+    margin: 8px;
+    font-size: 15px;
+    border-radius: 8px;
+    border: none;
+    cursor: pointer;
+    color: white;
+}
+
+.on { background: #0ea5e9; }
+.off { background: #1e3a8a; }
+
+canvas {
+    background: #f8fafc;
+    border-radius: 12px;
+    padding: 10px;
+}
+
+/* ===== STATUS ===== */
+.active { color: #38bdf8; font-weight: bold; }
+.inactive { color: #94a3b8; }
+
+/* ===== ICON ===== */
+.icon { font-size: 26px; margin-right: 6px; }
+.spin { animation: spin 1s linear infinite; }
+.blink { animation: blink 1s infinite; }
+
+@keyframes spin {
+    from { transform: rotate(0); }
+    to { transform: rotate(360deg); }
+}
+
+@keyframes blink {
+    50% { opacity: 0.3; }
+}
+
+/* ===== BACKGROUND MODE ===== */
+.bg-gelap { background: #020617; }
+.bg-terang { background: #020617; }
+.bg-panas { background: #0c4a6e; }
+</style>
+</head>
+
+<body>
+
+<h1>SMART ROOM</h1>
+<p>Monitoring Suhu & Cahaya</p>
+
+<!-- MODE -->
+<div class="card">
+  <h2>Mode Sistem</h2>
+  <p id="mode">MODE: AUTO</p>
+</div>
+
+<!-- KONTROL -->
+<div class="card">
+  <h2>Kontrol Manual</h2>
+  <button class="on" onclick="setKipas(1)">🌀 KIPAS ON</button>
+  <button class="off" onclick="setKipas(0)">🌀 KIPAS OFF</button>
+  <p id="statusAlat">Lampu: - | Kipas: -</p>
+</div>
+
+<!-- STATUS -->
+<div class="card">
+  <h2>Status Ruangan</h2>
+  <p id="cahaya">💡 Cahaya: -</p>
+  <p id="suhu">🌡️ Suhu: -</p>
+</div>
+
+<!-- GRAFIK -->
+<div class="card">
+  <h2>Grafik Suhu</h2>
+  <canvas id="chartSuhu"></canvas>
+</div>
+
+<div class="card">
+  <h2>Grafik Cahaya (LDR)</h2>
+  <canvas id="chartLdr"></canvas>
+</div>
+
+<script>
+let labels=[], suhuData=[], ldrData=[];
+
+// ===== CHART =====
+const chartSuhu = new Chart(document.getElementById('chartSuhu'), {
+  type:'line',
+  data:{ labels, datasets:[{label:'Suhu (°C)', data:suhuData, borderWidth:2, borderColor:'#0284c7'}] }
+});
+
+const chartLdr = new Chart(document.getElementById('chartLdr'), {
+  type:'line',
+  data:{ labels, datasets:[{label:'Cahaya (LDR)', data:ldrData, borderWidth:2, borderColor:'#38bdf8'}] }
+});
+
+// ===== SENSOR =====
+function loadSensor(){
+fetch('../backend/getSensor.php')
+.then(r=>r.json())
+.then(d=>{
+ if(!d) return;
+
+ labels.push(new Date().toLocaleTimeString());
+ suhuData.push(d.suhu);
+ ldrData.push(d.cahaya);
+
+ if(labels.length>15){
+  labels.shift(); suhuData.shift(); ldrData.shift();
+ }
+
+ chartSuhu.update(); 
+ chartLdr.update();
+
+ // CAHAYA
+ if(d.cahaya==1){
+  cahaya.innerHTML="💡 Gelap";
+  cahaya.className="active";
+  document.body.classList.add("bg-gelap");
+ } else {
+  cahaya.innerHTML="☀️ Terang";
+  cahaya.className="inactive";
+ }
+
+ // SUHU
+ if(d.suhu>=33){
+  suhu.innerHTML="🔥 Panas ("+d.suhu+"°C)";
+  suhu.className="active";
+  document.body.classList.add("bg-panas");
+ } else {
+  suhu.innerHTML="🌡️ Normal ("+d.suhu+"°C)";
+  suhu.className="inactive";
+  document.body.classList.remove("bg-panas");
+ }
+});
+}
+
+// ===== LOGIC =====
+function loadLogic(){
+fetch('../backend/logic.php')
+.then(r=>r.json())
+.then(d=>{
+ statusAlat.innerHTML =
+  "💡 Lampu: "+(d.lampu?"<span class='active blink'>ON</span>":"OFF")+
+  " | 🌀 Kipas: "+(d.kipas?"<span class='active spin'>ON</span>":"OFF");
+
+ mode.innerHTML = "MODE: AUTO";
+});
+}
+
+// ===== MANUAL =====
+function setKipas(v){
+ fetch('../backend/updateControl.php',{
+  method:'POST',
+  headers:{'Content-Type':'application/x-www-form-urlencoded'},
+  body:'kipas='+v
+ });
+}
+
+// ===== INTERVAL =====
+setInterval(loadSensor,2000);
+setInterval(loadLogic,1000);
+loadSensor(); loadLogic();
+</script>
+
+</body>
+</html>
