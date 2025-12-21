@@ -2,14 +2,10 @@
 error_reporting(E_ALL);
 ini_set('display_errors', 1);
 
+header("Content-Type: application/json");
+
 // ================= KONEKSI DATABASE =================
-$host = "localhost";
-$user = "root";
-$pass = "";
-$db   = "smartroom";
-
-$conn = new mysqli($host, $user, $pass, $db);
-
+$conn = new mysqli("localhost", "root", "", "smartroom");
 if ($conn->connect_error) {
     http_response_code(500);
     echo json_encode([
@@ -20,10 +16,14 @@ if ($conn->connect_error) {
 }
 
 // ================= AMBIL DATA CONTROL =================
-$sql = "SELECT fan, lamp FROM control WHERE id = 1 LIMIT 1";
-$result = $conn->query($sql);
+$q = $conn->query("
+    SELECT mode, fan, lamp
+    FROM control
+    WHERE id = 1
+    LIMIT 1
+");
 
-if (!$result || $result->num_rows === 0) {
+if (!$q || $q->num_rows === 0) {
     http_response_code(404);
     echo json_encode([
         "status" => "error",
@@ -32,14 +32,14 @@ if (!$result || $result->num_rows === 0) {
     exit;
 }
 
-$data = $result->fetch_assoc();
+$data = $q->fetch_assoc();
 
 // ================= RESPONSE KE ESP32 =================
-header("Content-Type: application/json");
-
 echo json_encode([
-    "fan"  => (int)$data['fan'],
-    "lamp" => (int)$data['lamp']
+    "status" => "success",
+    "mode"   => (int)$data['mode'],   // 0 = AUTO | 1 = MANUAL
+    "fan"    => (int)$data['fan'],
+    "lamp"   => (int)$data['lamp']
 ]);
 
 $conn->close();

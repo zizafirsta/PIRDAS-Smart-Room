@@ -1,28 +1,29 @@
-// =====================================================
 // SCRIPT SMART ROOM - FINAL (AUTO / MANUAL WORKING)
-// =====================================================
 
 document.addEventListener("DOMContentLoaded", function () {
 
-  // ===============================
   // DATA ARRAY & STATE
-  // ===============================
   let suhuData = [];
   let ldrData  = [];
   let labels   = [];
   let manualMode = false; // false = AUTO, true = MANUAL
 
-  // ===============================
+  // FORMAT WAKTU REALTIME (LABEL)
+  function getRealtimeLabel() {
+    const now = new Date();
+    const time = now.toLocaleTimeString("id-ID");
+    const date = now.toLocaleDateString("id-ID");
+    return time + " (" + date + ")";
+  }
+
+
   // ELEMENT
-  // ===============================
   const modeText   = document.getElementById("modeText");
   const statusAlat = document.getElementById("statusAlat");
   const suhuEl     = document.getElementById("suhu");
   const cahayaEl  = document.getElementById("cahaya");
 
-  // ===============================
   // CHART SUHU
-  // ===============================
   const chartSuhu = new Chart(
     document.getElementById("chartSuhu").getContext("2d"),
     {
@@ -44,9 +45,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
   );
 
-  // ===============================
   // CHART LDR
-  // ===============================
   const chartLdr = new Chart(
     document.getElementById("chartLdr").getContext("2d"),
     {
@@ -68,9 +67,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
   );
 
-  // ===============================
   // UPDATE SENSOR & GRAFIK
-  // ===============================
   function updateCharts() {
     fetch("../backend/getSensor.php")
       .then(res => res.json())
@@ -79,7 +76,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
         suhuData.push(parseFloat(data.suhu));
         ldrData.push(parseInt(data.cahaya));
-        labels.push(new Date().toLocaleTimeString());
+        labels.push(getRealtimeLabel());
+
 
         if (labels.length > 20) {
           suhuData.shift();
@@ -113,9 +111,7 @@ document.addEventListener("DOMContentLoaded", function () {
       .catch(err => console.error("Sensor error:", err));
   }
 
-  // ===============================
   // LOAD STATUS LOGIC (AUTO / MANUAL)
-  // ===============================
   function loadLogic() {
     fetch("../backend/logic.php")
       .then(res => res.json())
@@ -126,7 +122,6 @@ document.addEventListener("DOMContentLoaded", function () {
           "💡 Lampu: " + (data.lamp ? "<span class='active blink'>ON</span>" : "OFF") +
           " | 🌀 Kipas: " + (data.fan ? "<span class='active spin'>ON</span>" : "OFF");
 
-        // Jika AUTO, jangan biarkan UI terkunci MANUAL
         if (!manualMode) {
           modeText.innerHTML = "MODE: AUTO";
         }
@@ -134,9 +129,7 @@ document.addEventListener("DOMContentLoaded", function () {
       .catch(err => console.error("Logic error:", err));
   }
 
-  // ===============================
   // KONTROL MANUAL
-  // ===============================
   window.setControl = function (device, value) {
     manualMode = true;
     modeText.innerHTML = "MODE: MANUAL";
@@ -148,9 +141,7 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   };
 
-  // ===============================
   // SWITCH MODE AUTO / MANUAL
-  // ===============================
   window.setMode = function (val) {
     manualMode = (val === 1);
     modeText.innerHTML = val === 1 ? "MODE: MANUAL" : "MODE: AUTO";
@@ -162,9 +153,7 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   };
 
-  // ===============================
   // INTERVAL REAL-TIME
-  // ===============================
   setInterval(updateCharts, 2000);
   setInterval(loadLogic, 1000);
 

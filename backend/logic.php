@@ -4,9 +4,7 @@ ini_set('display_errors', 1);
 
 header("Content-Type: application/json");
 
-// ============================
 // KONEKSI DATABASE
-// ============================
 $conn = new mysqli("localhost", "root", "", "smartroom", 3306);
 if ($conn->connect_error) {
     http_response_code(500);
@@ -17,9 +15,7 @@ if ($conn->connect_error) {
     exit;
 }
 
-// ============================
 // AMBIL MODE & STATUS TERAKHIR
-// ============================
 $ctrlQ = $conn->query(
     "SELECT mode, fan, lamp FROM control WHERE id = 1 LIMIT 1"
 );
@@ -34,9 +30,7 @@ if (!$ctrlQ || $ctrlQ->num_rows === 0) {
 
 $ctrl = $ctrlQ->fetch_assoc();
 
-// ============================
 // MODE MANUAL → STOP TOTAL
-// ============================
 if ((int)$ctrl['mode'] === 1) {
     echo json_encode([
         "status" => "manual",
@@ -47,9 +41,7 @@ if ((int)$ctrl['mode'] === 1) {
     exit;
 }
 
-// ============================
 // MODE AUTO → LANJUT
-// ============================
 
 // Ambil data sensor terbaru
 $sensorQ = $conn->query(
@@ -71,9 +63,7 @@ if (!$sensorQ || $sensorQ->num_rows === 0) {
 
 $sensor = $sensorQ->fetch_assoc();
 
-// ============================
 // AMBIL THRESHOLD
-// ============================
 $threshold = 33.0;
 $thQ = $conn->query(
     "SELECT temp_threshold FROM setting WHERE id = 1 LIMIT 1"
@@ -83,9 +73,7 @@ if ($thQ && $thQ->num_rows > 0) {
     $threshold = (float)$thQ->fetch_assoc()['temp_threshold'];
 }
 
-// ============================
 // LOGIKA OTOMATIS
-// ============================
 
 // KIPAS → suhu
 $fan = (!is_null($sensor['suhu']) && $sensor['suhu'] >= $threshold) ? 1 : 0;
@@ -93,9 +81,7 @@ $fan = (!is_null($sensor['suhu']) && $sensor['suhu'] >= $threshold) ? 1 : 0;
 // LAMPU → cahaya (1 = gelap)
 $lamp = ($sensor['cahaya'] == 1) ? 1 : 0;
 
-// ============================
 // SIMPAN HASIL AUTO
-// ============================
 $conn->query(
     "UPDATE control
      SET fan = $fan,
@@ -103,9 +89,7 @@ $conn->query(
      WHERE id = 1"
 );
 
-// ============================
 // RESPONSE
-// ============================
 echo json_encode([
     "status"    => "success",
     "mode"      => "auto",
