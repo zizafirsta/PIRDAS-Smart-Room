@@ -8,6 +8,8 @@
     box-sizing: border-box;
 }
 
+/* ================= BODY ================= */
+
 body {
     font-family: "Segoe UI", Arial, sans-serif;
     background: radial-gradient(circle at top, #020617, #020617 40%, #020617);
@@ -126,7 +128,7 @@ button:hover {
     50% { opacity: 0.3; }
 }
 
-/* ================= CANVAS ================= */
+/* ================= CANVAS / CHART ================= */
 
 canvas {
     background: #ffffff;
@@ -137,6 +139,7 @@ canvas {
 
 /* ================= BACKGROUND STATUS ================= */
 
+/* suhu panas */
 .bg-panas {
     background: radial-gradient(circle at top, #020617, #7c2d12);
 }
@@ -144,8 +147,13 @@ canvas {
 /* ================= RESPONSIVE ================= */
 
 @media (max-width: 768px) {
+
     h1 {
         font-size: 26px;
+    }
+
+    p {
+        font-size: 14px;
     }
 
     .card {

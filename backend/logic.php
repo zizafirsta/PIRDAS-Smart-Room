@@ -2,70 +2,116 @@
 error_reporting(E_ALL);
 ini_set('display_errors', 1);
 
+header("Content-Type: application/json");
+
 // ============================
 // KONEKSI DATABASE
 // ============================
 $conn = new mysqli("localhost", "root", "", "smartroom", 3306);
 if ($conn->connect_error) {
-    die("DB CONNECTION ERROR: " . $conn->connect_error);
-}
-
-// ============================
-// AMBIL DATA SENSOR TERBARU
-// ============================
-$sensorQuery = $conn->query("
-    SELECT suhu, cahaya
-    FROM sensor_data
-    ORDER BY id DESC
-    LIMIT 1
-");
-
-if (!$sensorQuery || $sensorQuery->num_rows == 0) {
+    http_response_code(500);
     echo json_encode([
-        "lampu" => 0,
-        "kipas" => 0
+        "status" => "error",
+        "message" => "Koneksi database gagal"
     ]);
     exit;
 }
 
-$sensor = $sensorQuery->fetch_assoc();
+// ============================
+// AMBIL MODE & STATUS TERAKHIR
+// ============================
+$ctrlQ = $conn->query(
+    "SELECT mode, fan, lamp FROM control WHERE id = 1 LIMIT 1"
+);
+
+if (!$ctrlQ || $ctrlQ->num_rows === 0) {
+    echo json_encode([
+        "status" => "error",
+        "message" => "Data control tidak ditemukan"
+    ]);
+    exit;
+}
+
+$ctrl = $ctrlQ->fetch_assoc();
+
+// ============================
+// MODE MANUAL → STOP TOTAL
+// ============================
+if ((int)$ctrl['mode'] === 1) {
+    echo json_encode([
+        "status" => "manual",
+        "fan"  => (int)$ctrl['fan'],
+        "lamp" => (int)$ctrl['lamp']
+    ]);
+    $conn->close();
+    exit;
+}
+
+// ============================
+// MODE AUTO → LANJUT
+// ============================
+
+// Ambil data sensor terbaru
+$sensorQ = $conn->query(
+    "SELECT suhu, cahaya
+     FROM sensor_data
+     ORDER BY id DESC
+     LIMIT 1"
+);
+
+if (!$sensorQ || $sensorQ->num_rows === 0) {
+    echo json_encode([
+        "status" => "empty",
+        "fan" => 0,
+        "lamp" => 0
+    ]);
+    $conn->close();
+    exit;
+}
+
+$sensor = $sensorQ->fetch_assoc();
+
+// ============================
+// AMBIL THRESHOLD
+// ============================
+$threshold = 33.0;
+$thQ = $conn->query(
+    "SELECT temp_threshold FROM setting WHERE id = 1 LIMIT 1"
+);
+
+if ($thQ && $thQ->num_rows > 0) {
+    $threshold = (float)$thQ->fetch_assoc()['temp_threshold'];
+}
 
 // ============================
 // LOGIKA OTOMATIS
 // ============================
 
-// KIPAS: panas / dingin
-if (!is_null($sensor['suhu']) && $sensor['suhu'] >= 33) {
-    $kipas = 1;
-} else {
-    $kipas = 0;
-}
+// KIPAS → suhu
+$fan = (!is_null($sensor['suhu']) && $sensor['suhu'] >= $threshold) ? 1 : 0;
 
-// LAMPU: gelap / terang
-// asumsi: cahaya = 1 → GELAP (digitalRead HIGH)
-if ($sensor['cahaya'] == 1) {
-    $lampu = 1;
-} else {
-    $lampu = 0;
-}
+// LAMPU → cahaya (1 = gelap)
+$lamp = ($sensor['cahaya'] == 1) ? 1 : 0;
 
 // ============================
-// SIMPAN KEPUTUSAN KE DATABASE
+// SIMPAN HASIL AUTO
 // ============================
-$conn->query("
-    UPDATE control
-    SET lampu = $lampu,
-        kipas = $kipas
-    WHERE id = 1
-");
+$conn->query(
+    "UPDATE control
+     SET fan = $fan,
+         lamp = $lamp
+     WHERE id = 1"
+);
 
 // ============================
-// KIRIM KE ESP32 / DASHBOARD
+// RESPONSE
 // ============================
 echo json_encode([
-    "lampu" => $lampu,
-    "kipas" => $kipas
+    "status"    => "success",
+    "mode"      => "auto",
+    "fan"       => $fan,
+    "lamp"      => $lamp,
+    "threshold" => $threshold
 ]);
 
 $conn->close();
-?>

@@ -1,9 +1,10 @@
 // ===============================
-// DATA ARRAY
+// DATA ARRAY & STATE
 // ===============================
 let suhuData = [];
 let ldrData  = [];
 let labels   = [];
+let manualMode = false; // false = AUTO, true = MANUAL
 
 // ===============================
 // CHART SUHU
@@ -21,6 +22,10 @@ const chartSuhu = new Chart(
         tension: 0.3,
         borderColor: '#38bdf8'
       }]
+    },
+    options: {
+      responsive: true,
+      animation: false
     }
   }
 );
@@ -41,24 +46,27 @@ const chartLdr = new Chart(
         tension: 0.3,
         borderColor: '#0ea5e9'
       }]
+    },
+    options: {
+      responsive: true,
+      animation: false
     }
   }
 );
 
 // ===============================
-// UPDATE DATA SENSOR
+// UPDATE DATA SENSOR & GRAFIK
 // ===============================
 function updateCharts() {
   fetch('../backend/getSensor.php')
     .then(res => res.json())
     .then(data => {
-      if (!data) return;
+      if (data.status !== "success") return;
 
       suhuData.push(parseFloat(data.suhu));
       ldrData.push(parseInt(data.cahaya));
       labels.push(new Date().toLocaleTimeString());
 
-      // batasi jumlah data
       if (labels.length > 20) {
         suhuData.shift();
         ldrData.shift();
@@ -89,38 +97,71 @@ function updateCharts() {
         cahayaEl.innerHTML = "☀️ Terang";
         cahayaEl.className = "inactive";
       }
-    });
+    })
+    .catch(err => console.error("Sensor error:", err));
 }
 
 // ===============================
-// LOAD STATUS LOGIC (KONTROL)
+// LOAD STATUS LOGIC (AUTO / MANUAL)
 // ===============================
 function loadLogic() {
   fetch('../backend/logic.php')
     .then(res => res.json())
     .then(data => {
+      if (data.status !== "success") return;
+
       document.getElementById("statusAlat").innerHTML =
-        "💡 Lampu: " + (data.lampu ? "<span class='active blink'>ON</span>" : "OFF") +
-        " | 🌀 Kipas: " + (data.kipas ? "<span class='active spin'>ON</span>" : "OFF");
-    });
+        "💡 Lampu: " + (data.lamp ? "<span class='active blink'>ON</span>" : "OFF") +
+        " | 🌀 Kipas: " + (data.fan ? "<span class='active spin'>ON</span>" : "OFF");
+
+      // Jika AUTO, pastikan teks mode tetap AUTO
+      if (!manualMode) {
+        document.getElementById("mode").innerHTML = "MODE: AUTO";
+      }
+    })
+    .catch(err => console.error("Logic error:", err));
 }
 
 // ===============================
-// KONTROL MANUAL KIPAS
+// KONTROL MANUAL (FAN / LAMP)
 // ===============================
-function setKipas(val) {
+function setControl(device, value) {
+  manualMode = true;
+  document.getElementById("mode").innerHTML = "MODE: MANUAL";
+
   fetch('../backend/updateControl.php', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: 'kipas=' + val
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded'
+    },
+    body: device + '=' + value
+  });
+}
+
+// ===============================
+// SWITCH MODE AUTO / MANUAL
+// ===============================
+function setMode(val) {
+  // val: 0 = AUTO, 1 = MANUAL
+  manualMode = (val === 1);
+
+  document.getElementById("mode").innerHTML =
+    val === 1 ? "MODE: MANUAL" : "MODE: AUTO";
+
+  fetch('../backend/updateControl.php', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded'
+    },
+    body: 'mode=' + val
   });
 }
 
 // ===============================
 // INTERVAL REAL-TIME
 // ===============================
-setInterval(updateCharts, 2000);
-setInterval(loadLogic, 1000);
+setInterval(updateCharts, 2000); // sensor & grafik
+setInterval(loadLogic, 1000);    // status alat
 
 updateCharts();
 loadLogic();

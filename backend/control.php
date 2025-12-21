@@ -2,6 +2,7 @@
 error_reporting(E_ALL);
 ini_set('display_errors', 1);
 
+// ================= KONEKSI DATABASE =================
 $host = "localhost";
 $user = "root";
 $pass = "";
@@ -11,19 +12,34 @@ $conn = new mysqli($host, $user, $pass, $db);
 
 if ($conn->connect_error) {
     http_response_code(500);
-    die("Koneksi gagal: " . $conn->connect_error);
+    echo json_encode([
+        "status" => "error",
+        "message" => "Koneksi database gagal"
+    ]);
+    exit;
 }
 
-$sql = "SELECT kipas FROM control WHERE id = 1 LIMIT 1";
+// ================= AMBIL DATA CONTROL =================
+$sql = "SELECT fan, lamp FROM control WHERE id = 1 LIMIT 1";
 $result = $conn->query($sql);
 
 if (!$result || $result->num_rows === 0) {
     http_response_code(404);
-    die("Data control tidak ditemukan");
+    echo json_encode([
+        "status" => "error",
+        "message" => "Data control tidak ditemukan"
+    ]);
+    exit;
 }
 
 $data = $result->fetch_assoc();
-echo (int)$data['kipas'];
+
+// ================= RESPONSE KE ESP32 =================
+header("Content-Type: application/json");
+
+echo json_encode([
+    "fan"  => (int)$data['fan'],
+    "lamp" => (int)$data['lamp']
+]);
 
 $conn->close();
-?>

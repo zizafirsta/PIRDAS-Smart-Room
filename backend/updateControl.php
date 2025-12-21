@@ -1,75 +1,83 @@
 <?php
 // ======================================
-// SMART ROOM - updateControl.php
-// Update status kontrol dari dashboard
+// SMART ROOM - updateControl.php (FINAL)
 // ======================================
 
 error_reporting(E_ALL);
 ini_set('display_errors', 1);
+
+header("Content-Type: application/json");
 
 // ============================
 // KONEKSI DATABASE
 // ============================
 $conn = new mysqli("localhost", "root", "", "smartroom", 3306);
 if ($conn->connect_error) {
-    die("DB CONNECTION ERROR: " . $conn->connect_error);
+    http_response_code(500);
+    echo json_encode([
+        "status" => "error",
+        "message" => "Koneksi database gagal"
+    ]);
+    exit;
 }
 
 // ============================
 // AMBIL INPUT
 // ============================
-$kipas = $_POST['kipas'] ?? $_GET['kipas'] ?? null;
-$lampu = $_POST['lampu'] ?? $_GET['lampu'] ?? null;
+$mode = $_POST['mode'] ?? null;   // 0 = AUTO, 1 = MANUAL
+$fan  = $_POST['fan']  ?? null;
+$lamp = $_POST['lamp'] ?? null;
 
-// ============================
-// VALIDASI
-// ============================
-if ($kipas === null && $lampu === null) {
-    die("NO VALUE");
+// =====================================================
+// PRIORITAS 1: JIKA TOMBOL AUTO / MANUAL DIKLIK
+// =====================================================
+if ($mode !== null) {
+    $mode = ($mode == 1) ? 1 : 0;
+
+    $conn->query("UPDATE control SET mode = $mode WHERE id = 1");
+
+    echo json_encode([
+        "status" => "success",
+        "mode"   => $mode
+    ]);
+    $conn->close();
+    exit;
 }
+
+// =====================================================
+// PRIORITAS 2: JIKA KONTROL MANUAL (FAN / LAMP)
+// → PAKSA MODE = MANUAL
+// =====================================================
+$conn->query("UPDATE control SET mode = 1 WHERE id = 1");
 
 // ============================
 // NORMALISASI NILAI
 // ============================
-if ($kipas !== null) {
-    $kipas = ($kipas == 1) ? 1 : 0;
+$updates = [];
+
+if ($fan !== null) {
+    $fan = ($fan == 1) ? 1 : 0;
+    $updates[] = "fan = $fan";
 }
-if ($lampu !== null) {
-    $lampu = ($lampu == 1) ? 1 : 0;
+
+if ($lamp !== null) {
+    $lamp = ($lamp == 1) ? 1 : 0;
+    $updates[] = "lamp = $lamp";
 }
 
 // ============================
-// BUILD QUERY DINAMIS
+// UPDATE DATABASE
 // ============================
-$fields = [];
-$params = [];
-$types  = "";
-
-if ($kipas !== null) {
-    $fields[] = "kipas = ?";
-    $params[] = $kipas;
-    $types   .= "i";
-}
-if ($lampu !== null) {
-    $fields[] = "lampu = ?";
-    $params[] = $lampu;
-    $types   .= "i";
+if (!empty($updates)) {
+    $sql = "UPDATE control SET " . implode(", ", $updates) . " WHERE id = 1";
+    $conn->query($sql);
 }
 
-$sql = "UPDATE control SET " . implode(", ", $fields) . " WHERE id = 1";
-$stmt = $conn->prepare($sql);
+echo json_encode([
+    "status" => "success",
+    "mode"   => 1,
+    "fan"    => $fan,
+    "lamp"   => $lamp
+]);
 
-$stmt->bind_param($types, ...$params);
-
-// ============================
-// EKSEKUSI
-// ============================
-if ($stmt->execute()) {
-    echo "UPDATED";
-} else {
-    echo "UPDATE ERROR: " . $stmt->error;
-}
-
-$stmt->close();
 $conn->close();
-?>
