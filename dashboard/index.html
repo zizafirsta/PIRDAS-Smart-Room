@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Smart Room Monitoring</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+<h1>SMART ROOM</h1>
+<p>Monitoring Suhu & Cahaya</p>
+
+<!-- MODE SISTEM -->
+<div class="card">
+  <h2>Mode Sistem</h2>
+  <p id="modeText">MODE: AUTO</p>
+
+  <button class="on" onclick="setMode(0)">AUTO</button>
+  <button class="off" onclick="setMode(1)">MANUAL</button>
+</div>
+
+<!-- KONTROL MANUAL -->
+<div class="card">
+  <h2>Kontrol Manual</h2>
+
+  <button class="on" onclick="setControl('fan',1)">🌀 KIPAS ON</button>
+  <button class="off" onclick="setControl('fan',0)">🌀 KIPAS OFF</button><br>
+
+  <button class="on" onclick="setControl('lamp',1)">💡 LAMPU ON</button>
+  <button class="off" onclick="setControl('lamp',0)">💡 LAMPU OFF</button>
+
+  <p id="statusAlat">Lampu: - | Kipas: -</p>
+</div>
+
+<!-- STATUS -->
+<div class="card">
+  <h2>Status Ruangan</h2>
+  <p id="cahaya">💡 Cahaya: -</p>
+  <p id="suhu">🌡️ Suhu: -</p>
+</div>
+
+<!-- GRAFIK -->
+<div class="card">
+  <h2>Grafik Suhu</h2>
+  <canvas id="chartSuhu"></canvas>
+</div>
+
+<div class="card">
+  <h2>Grafik Cahaya</h2>
+  <canvas id="chartLdr"></canvas>
+</div>
+
+<!-- SCRIPT HARUS PALING BAWAH -->
+<script src="script.js"></script>
+
+</body>
+</html>
